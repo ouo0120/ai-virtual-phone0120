@@ -3715,6 +3715,10 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
     s.pointerId = e.pointerId;
     // Suppress the settle transition for 1:1 finger tracking while dragging.
     swipeLayerRef.current?.classList.add("phone-swipe-dragging");
+    // Swiping slides every glass icon/widget/dock across the wallpaper;
+    // suspend the live backdrop-filter blur while the finger is down (same
+    // mechanism as widget dragging) so the swipe stays smooth on weak GPUs.
+    suspendGlass();
   }, [activeApp, editMode]);
 
   // ── 状态栏颜色自适应：检测当前背景亮度 ──
@@ -3824,6 +3828,9 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#121110;color:rgb
     if (translateX < minTranslateX) translateX = minTranslateX + (translateX - minTranslateX) * 0.25;
 
     s.deltaX = dx;
+    // Keep the blur suspended for the whole swipe (each call restarts the
+    // 360ms restore timer, so it only snaps back after the finger lifts).
+    suspendGlass();
     setSwipeDrag(translateX + page * pageWidth);
   }, [editMode, getSwipePageWidth, pageCount, setSwipeDrag]);
 
