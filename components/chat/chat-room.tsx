@@ -22,6 +22,7 @@ import { sendBrowserNotification } from "@/lib/browser-notification";
 import { dispatchChatMessageNotice } from "@/lib/chat-notification-events";
 import { shouldSendChatInputOnEnter } from "@/lib/chat-input-keyboard";
 import { useChatBottomReserve } from "./use-chat-bottom-reserve";
+import { useChatKeyboardLiftStyle } from "./use-chat-keyboard-lift";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
@@ -661,6 +662,8 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     onSendSticker,
 }, ref) {
     const [inputText, setInputText] = useState("");
+    // 全屏壳里 adjustResize 不顶输入栏：键盘打开时用 visualViewport 把输入栏顶起来。
+    const keyboardLiftStyle = useChatKeyboardLiftStyle();
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     // 表情包搜索联想：ESC/失焦置 true 隐藏，输入变化重新开启
     const [suggestClosed, setSuggestClosed] = useState(false);
@@ -739,7 +742,7 @@ const ChatTextInputBar = memo(forwardRef<ChatTextInputHandle, {
     ];
 
     return (
-        <div className="chat-input-bar chat-room-main-pane flex flex-col" data-ui="input">
+        <div className="chat-input-bar chat-room-main-pane flex flex-col" data-ui="input" style={keyboardLiftStyle}>
             {theaterMode && (
                 <div className="chat-theater-mode-strip" role="status">
                     <span className="chat-theater-mode-icon" aria-hidden="true">
@@ -940,6 +943,8 @@ const OfflineTextInputBar = memo(forwardRef<OfflineTextInputHandle, {
     onStopGeneration,
 }, ref) {
     const [inputText, setInputText] = useState("");
+    // 全屏壳里 adjustResize 不顶输入栏：键盘打开时用 visualViewport 把输入栏顶起来。
+    const keyboardLiftStyle = useChatKeyboardLiftStyle();
     const inputTextRef = useRef("");
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -997,7 +1002,7 @@ const OfflineTextInputBar = memo(forwardRef<OfflineTextInputHandle, {
     };
 
     return (
-        <div className="chat-input-bar chat-room-main-pane flex flex-col" data-ui="input">
+        <div className="chat-input-bar chat-room-main-pane flex flex-col" data-ui="input" style={keyboardLiftStyle}>
             <textarea
                 ref={textareaRef}
                 rows={1}
