@@ -162,6 +162,24 @@
   display: none !important;
 }
 
+/* Swipe-time downgrade, same idea as above: while a home-screen page is being
+   swiped, every glass app icon and the dock also pay live-blur cost on every
+   frame (their backdrop-filter re-samples as pages slide underneath). Suspend
+   them together with the widgets; the real glass snaps back ~360ms after the
+   last swipe move. The translucent tile/dock backgrounds stay, so nothing
+   goes bare while the blur is off. */
+.phone-shell[data-glass-busy="1"][data-icon-effect="glass"] .icon-glyph-box {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+}
+
+.phone-shell[data-glass-busy="1"] .dock {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+}
+
 .phone-shell[data-widget-effect="transparent"] .widget-glass > div:not(.wg-ios-menu) {
   /* background: transparent !important; */
   box-shadow: none !important;

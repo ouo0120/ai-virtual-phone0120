@@ -344,6 +344,39 @@ export async function checkLoginStatus(baseUrl: string): Promise<{ loggedIn: boo
     } catch { return { loggedIn: false }; }
 }
 
+/**
+ * Normalize a pasted login cookie into the "MUSIC_U=..." form the API expects.
+ * Accepts a bare value, a full "MUSIC_U=..." string, or a whole browser
+ * cookie header (the MUSIC_U part is extracted, the rest is ignored).
+ */
+export function normalizePastedNeteaseCookie(input: string): string {
+    const raw = input.trim();
+    if (!raw) return "";
+    const m = raw.match(/(?:^|[;\s])MUSIC_U=([^;\s]+)/);
+    if (m) return `MUSIC_U=${m[1]}`;
+    if (/^[A-Za-z0-9%_-]+$/.test(raw)) return `MUSIC_U=${raw}`;
+    return raw;
+}
+
+/**
+ * Validate a candidate MUSIC_U cookie by asking the API for the login status
+ * with that cookie, without touching the saved one. Returns the account
+ * nickname when the cookie is accepted, so the settings UI can confirm a
+ * pasted login before saving it (fallback when QR login can't complete).
+ */
+export async function validateNeteaseCookie(baseUrl: string, cookie: string): Promise<{ ok: boolean; nickname?: string; message?: string }> {
+    try {
+        const url = resolveNeteaseRequestBase(baseUrl);
+        const resp = await fetch(`${url}/login/status?timestamp=${Date.now()}&realIP=${NETEASE_REAL_IP}&cookie=${encodeURIComponent(cookie)}`);
+        const data = await resp.json();
+        const profile = data?.data?.profile;
+        if (profile?.nickname) return { ok: true, nickname: profile.nickname };
+        return { ok: false, message: "这个登录信息无效或已过期" };
+    } catch {
+        return { ok: false, message: "验证失败，请检查网络或 API 地址" };
+    }
+}
+
 // ── User Playlists ──
 
 export type NeteasePlaylist = {

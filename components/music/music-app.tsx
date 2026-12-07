@@ -13,6 +13,7 @@ import {
     isNeteaseConfigured, loadMusicApiConfig, saveMusicApiConfig,
     searchNetease, getNeteasePlayInfo, getNeteaseLyrics, getNeteaseSongDetail,
     testNeteaseConnection, getQrKey, getQrImage, checkQrStatus, checkLoginStatus,
+    validateNeteaseCookie, normalizePastedNeteaseCookie,
     getUserPlaylists, getPlaylistTracks, saveNeteaseCookie, clearNeteaseCookie,
     getDailyRecommendSongs, getHotSearchDetail, getPersonalizedPlaylists,
     getRecommendResource, getToplists, getUserRecordWithCounts,
@@ -1509,6 +1510,11 @@ function MusicSettingsTab({ onBack, onSaved }: { onBack: () => void; onSaved: ()
     const [loginNickname, setLoginNickname] = useState<string | null>(null);
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+    // Manual cookie login state (fallback when QR check fails)
+    const [cookieDraft, setCookieDraft] = useState("");
+    const [cookieMsg, setCookieMsg] = useState<string | null>(null);
+    const [cookieSaving, setCookieSaving] = useState(false);
+
     // Custom background state (app pages + player each have their own image)
     const [bg, setBg] = useState<MusicBgConfig>(() => loadMusicBg());
     const [bgMsg, setBgMsg] = useState<string | null>(null);
@@ -1638,8 +1644,25 @@ function MusicSettingsTab({ onBack, onSaved }: { onBack: () => void; onSaved: ()
                 setQrPolling(false);
                 setQrImg(null);
                 setQrStatus("二维码已过期，请重新获取");
+            } else if (res.code === 801) {
+                // 801 = waiting, do nothing
+            } else {
+                // Unexpected code (404 / 0 / -462 / 8821 ...): the check endpoint
+                // itself is failing, so 803 can never arrive — stop polling and
+                // say so instead of waiting forever with no error.
+                if (pollRef.current) clearInterval(pollRef.current);
+                setQrPolling(false);
+                setQrImg(null);
+                if (res.code === 404) {
+                    setQrStatus("登录检查失败（接口返回 404），请检查 API 地址，或稍后再试");
+                } else if (res.code === -462 || res.code === 8821) {
+                    setQrStatus("网易要求完成验证，请稍后再试，或用下面的手动登录");
+                } else if (res.code === 0) {
+                    setQrStatus("网络异常，检查失败，请重试");
+                } else {
+                    setQrStatus(`登录检查失败（${res.code}），请稍后再试`);
+                }
             }
-            // 801 = waiting, do nothing
         }, 2000);
     };
 
@@ -1652,6 +1675,22 @@ function MusicSettingsTab({ onBack, onSaved }: { onBack: () => void; onSaved: ()
         setLoginNickname(null);
         clearNeteaseCookie();
         clearMusicCloudSyncData();
+        onSaved();
+    };
+
+    const handleSaveCookie = async () => {
+        const base = config.baseUrl.trim();
+        const cookie = normalizePastedNeteaseCookie(cookieDraft);
+        if (!base || !cookie) { setCookieMsg("请先粘贴登录信息"); return; }
+        setCookieSaving(true);
+        setCookieMsg(null);
+        const result = await validateNeteaseCookie(base, cookie);
+        setCookieSaving(false);
+        if (!result.ok) { setCookieMsg(result.message || "这个登录信息无效或已过期"); return; }
+        saveNeteaseCookie(cookie);
+        setLoginNickname(result.nickname || "已登录");
+        setCookieDraft("");
+        setCookieMsg(null);
         onSaved();
     };
 
@@ -1719,6 +1758,31 @@ function MusicSettingsTab({ onBack, onSaved }: { onBack: () => void; onSaved: ()
                                         <img src={qrImg} alt="QR Code" className="music-qr-img" />
                                     </div>
                                 )}
+
+                                <div className="music-settings-section" style={{ marginTop: 12 }}>
+                                    <div className="music-settings-label">手动登录（扫码失败时用）</div>
+                                    <div className="music-settings-hint">从已登录的网易云网页版复制 MUSIC_U 的值粘贴到这里，只保存在本机</div>
+                                    <input
+                                        type="password"
+                                        className="music-settings-input"
+                                        placeholder="MUSIC_U=..."
+                                        value={cookieDraft}
+                                        onChange={(e) => setCookieDraft(e.target.value)}
+                                        autoCapitalize="off"
+                                        autoCorrect="off"
+                                        spellCheck={false}
+                                    />
+                                    <div className="music-settings-actions" style={{ marginTop: 8 }}>
+                                        <button
+                                            className="music-settings-btn music-settings-btn-primary"
+                                            onClick={handleSaveCookie}
+                                            disabled={cookieSaving || !cookieDraft.trim()}
+                                        >
+                                            {cookieSaving ? "验证中..." : "保存并验证"}
+                                        </button>
+                                    </div>
+                                    {cookieMsg && <div className="music-qr-status">{cookieMsg}</div>}
+                                </div>
                             </>
                         )}
 
